@@ -13,8 +13,9 @@ PSI convention (standard in credit risk / model monitoring):
     0.10-0.25 moderate shift, worth investigating
     > 0.25   significant shift, check measured performance
 
-Two things the convention does not cover, both found by benchmarking this
-module against samples with known answers (see benchmarks/):
+Three things the convention does not cover. The first two were found by
+benchmarking this module against samples with known answers (see benchmarks/),
+the third by running it on a real model whose inputs were mostly zeros:
 
 Small samples. PSI between two samples of the *same* distribution is not zero;
 it is roughly (bins - 1) * (1/n_ref + 1/n_cur). With ten bins and 200 rows a
@@ -30,6 +31,11 @@ directly (`out_of_range`) and can raise the severity on its own. "Extremes"
 means the outermost 0.1% of the reference at each end rather than its literal
 minimum and maximum, because the literal range keeps widening as the reference
 grows and the check would weaken with it.
+
+Repeated values. When one value makes up much of the reference, several
+quantiles land on it and the bins between them collapse. A 0/1 column was left
+with a single bin and a PSI of zero whatever happened to it. A value that
+quantiles repeat on therefore gets a bin of its own (`reference_bin_edges`).
 """
 
 from __future__ import annotations
@@ -136,6 +142,37 @@ class FeatureDrift:
         return d
 
 
+def reference_bin_edges(reference: np.ndarray, bins: int = 10) -> np.ndarray:
+    """
+    Quantile bin edges from the reference sample, open at both ends.
+
+    A value heavy enough for two quantiles to fall on it gets a bin holding
+    that value alone, so a change in its share is a change in PSI. Bins the
+    reference leaves empty are merged into a neighbour: they carry no
+    information about the reference, and one stray current value in such a bin
+    would dominate the PSI. A feature with no repeated values gets the same
+    edges as plain quantile binning.
+    """
+    quantiles = np.quantile(reference, np.linspace(0, 1, bins + 1))
+    values, times = np.unique(quantiles, return_counts=True)
+    heavy = values[times > 1]
+    edges = np.unique(np.concatenate([values, heavy, np.nextafter(heavy, np.inf)]))
+    inner = edges[(edges > reference.min()) & (edges <= reference.max())]
+    # Without a heavy value at the top, the maximum belongs to the last bin
+    if not (heavy.size and heavy[-1] == reference.max()):
+        inner = inner[inner < reference.max()]
+
+    kept: list[float] = []
+    ordered = np.sort(reference)
+    seen = 0
+    for edge in inner:
+        below = int(np.searchsorted(ordered, edge, side="left"))
+        if below > seen and below < ordered.size:
+            kept.append(float(edge))
+            seen = below
+    return np.array([-np.inf, *kept, np.inf])
+
+
 def _psi_from_counts(ref_counts: np.ndarray, cur_counts: np.ndarray) -> float:
     """PSI between two count vectors that share the same bin definitions."""
     ref_pct = ref_counts / max(ref_counts.sum(), 1)
@@ -200,12 +237,25 @@ def _out_of_range(
     """
     if cur.size == 0:
         return 0.0
-    k = _extreme_rank(ref.size)
-    ordered = np.sort(ref)
-    low, high = ordered[k - 1], ordered[-k]
+    low, high = reference_extremes(ref)
+    return _share_beyond(low, high, ref.size, cur, n_comparisons)
+
+
+def reference_extremes(reference: np.ndarray) -> tuple[float, float]:
+    """The values that mark the edge of the reference's range at each end."""
+    k = _extreme_rank(reference.size)
+    ordered = np.sort(reference)
+    return float(ordered[k - 1]), float(ordered[-k])
+
+
+def _share_beyond(
+    low: float, high: float, n_reference: int, cur: np.ndarray, n_comparisons: int = 1
+) -> float:
+    """`_out_of_range` for a reference known only by its extremes and its size."""
+    k = _extreme_rank(n_reference)
     counted = sum(
         m for m in (int((cur < low).sum()), int((cur > high).sum()))
-        if _side_p_value(m, cur.size, ref.size, k) < 0.005 / max(n_comparisons, 1)
+        if _side_p_value(m, cur.size, n_reference, k) < 0.005 / max(n_comparisons, 1)
     )
     return counted / cur.size
 
@@ -234,10 +284,7 @@ def numeric_drift(
     if ref.size == 0 or cur.size == 0:
         raise ValueError(f"'{feature}': need non-empty reference and current samples")
 
-    quantiles = np.linspace(0, 1, bins + 1)
-    edges = np.unique(np.quantile(ref, quantiles))
-
-    if edges.size < 2:
+    if ref.min() == ref.max():
         # Constant reference feature - PSI is undefined, so fall back to
         # "did the value change at all?"
         moved = float(not np.allclose(cur, ref[0]))
@@ -255,10 +302,9 @@ def numeric_drift(
             missing_current=missing_cur,
         )
 
-    # Open the outer edges so production values beyond the training range still
-    # land in the first/last bin instead of being silently dropped.
-    edges[0], edges[-1] = -np.inf, np.inf
-
+    # The outer edges are open, so production values beyond the training range
+    # still land in the first/last bin instead of being silently dropped.
+    edges = reference_bin_edges(ref, bins)
     ref_counts, _ = np.histogram(ref, bins=edges)
     cur_counts, _ = np.histogram(cur, bins=edges)
     psi = _psi_from_counts(ref_counts, cur_counts)

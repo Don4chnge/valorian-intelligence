@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.7.0
+
+Fixes a blind spot for features with heavily repeated values, and lets a model
+be monitored without shipping its training data.
+
+### Fixed
+
+- **Numeric features dominated by one value always scored a PSI near zero.**
+  Duplicate quantiles were collapsed, so a 0/1 column ended up with a single
+  bin: a flag going from 5% to 95% was reported as `stable` with PSI 0.0, and
+  so was a mostly-zero feature whose non-zero share went from 5% to 50%. A
+  value that quantiles repeat on now has a bin of its own. Found by running
+  Valorian on FINSIGHT, where the share of unknown words in a description is
+  usually zero. **If you monitor 0/1 or mostly-zero columns as numeric, past
+  "stable" readings for them are not evidence of anything.** Features without
+  repeated values score exactly as before.
+
+### Added
+
+- **`ReferenceProfile`**: a summary of the reference (bin edges, counts,
+  category shares, extremes) that saves to JSON. Use it when the training data
+  is private, large, or simply not present where the model runs.
+- **`ReferenceProfile.check`** for batches as small as 30 rows. It uses fewer
+  bins on small batches, points at the individual rows the reference does not
+  cover, reports the smallest shift it could have detected, and answers
+  `insufficient_evidence` rather than `familiar` when there is too little data.
+- 30 new tests (182 -> 212).
+
 ## 0.6.0
 
 Closes the gaps the earlier releases documented as limits, and redesigns the
