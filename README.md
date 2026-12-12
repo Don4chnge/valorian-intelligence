@@ -37,10 +37,11 @@ Two design decisions follow from actually thinking about how this fails:
 - **Bin edges are frozen from the reference sample.** If you re-bin both distributions together at check time, the drift partially cancels itself out and the monitor under-reports. Edges come from training data only.
 - **Outer bins are opened to ±∞.** Production values outside the training range are the most alarming thing a monitor can see. They must land in the edge bins, not be silently dropped.
 
-Two more came from [benchmarking the detector](benchmarks/README.md) against samples with known answers, which showed the first version got both wrong:
+Three more came from using it. The first two are from [benchmarking the detector](benchmarks/README.md) against samples with known answers, which showed the first version got both wrong; the third from running it on another project's model:
 
 - **PSI has to clear its own noise.** Two samples of the same distribution do not have a PSI of zero; with ten bins and 200 rows a side it averages 0.09, so the 0.10 threshold fired on a third of unchanged batches. A PSI now counts as drift only if it also exceeds what sampling noise produces at that sample size. At 1,000 rows and above this changes nothing.
 - **Out-of-range values are measured directly.** Opening the outer bins keeps extreme values from being dropped, but they land in a bin that already holds a tenth of the data and barely move the PSI: with 5% of rows far beyond the reference maximum, PSI stayed under 0.10 at every sample size from 1,000 up. The share of values outside the reference range (or in unseen categories) is now reported as `out_of_range` and can raise the severity by itself.
+- **Heavily repeated values get their own bin.** Up to 0.6.0, duplicate quantiles were collapsed, which left a 0/1 column with one bin and a PSI of zero no matter what. A flag going from 5% to 95% was reported as stable. It is now reported as significant.
 
 ---
 
@@ -245,6 +246,25 @@ monitor.store.history("credit-default-v1")
 monitor.store.feature_history("monthly_income")
 ```
 
+### When the training data cannot travel with the model
+
+`ReferenceProfile` keeps only bin edges, counts, category shares and extremes, and saves them to a small JSON file:
+
+```python
+from valorian import ReferenceProfile
+
+ReferenceProfile.from_frame(training_df[FEATURES]).save("reference.json")   # once, at training time
+
+check = ReferenceProfile.load("reference.json").check(batch)                # wherever the model runs
+check.status             # 'familiar' | 'unfamiliar' | 'insufficient_evidence'
+check.detectable_psi     # the smallest shift a batch this size could have revealed
+check.unfamiliar_rows    # which rows hold a value the reference does not cover
+```
+
+It is built for small batches too. On three-feature synthetic data, unchanged batches were called unfamiliar about 5% of the time at 30, 45 and 100 rows, and a shift of one standard deviation was caught 98% of the time at 30 rows. A shift of half a standard deviation was caught only 44% of the time at 30 rows, which is why the check reports what it could have seen. Below 30 rows it does not judge the batch at all.
+
+A profile is a summary, not an anonymisation guarantee. Category names and two near-extreme values per numeric feature are stored as they are, so leave out any column that identifies people.
+
 ### When the outcomes arrive later
 
 For credit, churn or fraud the outcome is not known when the batch is scored. Log the predictions with an ID, and attach outcomes as they come in:
@@ -319,7 +339,7 @@ pip install -r requirements.txt
 
 python demo/run_demo.py     # generates valorian.db and prints six reports
 streamlit run app.py        # dashboard over the results
-pytest -q                   # 182 tests
+pytest -q                   # 212 tests
 ```
 
 ---
@@ -330,6 +350,7 @@ pytest -q                   # 182 tests
 valorian/
   quality.py       schema and null-rate checks — what drift statistics cannot see
   drift.py         PSI, KS, chi-square — feature-level data drift
+  profile.py       saved reference summaries, and checks on small batches
   multivariate.py  domain-classifier test for shifts in the joint distribution
   performance.py   baseline comparison, evidence floors, intervals, cohorts
   driftscore.py    0-100 composite score, with an inputs-only mode
@@ -341,7 +362,7 @@ demo/run_delayed_labels.py   outcomes arriving months after the predictions
 demo/qlfs_province_check.py  is the Province drift in the population or the sample?
 benchmarks/        false-positive and detection rates across seeds and sample
                    sizes, with Evidently run on the same samples
-tests/             182 tests, including "does not fire on clean data" and
+tests/             212 tests, including "does not fire on clean data" and
                    "never reports unmeasured performance as healthy"
 app.py             Streamlit dashboard, organised around the three questions
 ```

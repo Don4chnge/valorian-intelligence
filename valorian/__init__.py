@@ -21,14 +21,17 @@ from .drift import (
 from .driftscore import DriftScore, band_for, compute_driftscore, score_report
 from .monitor import ModelMonitor, MonitoringReport, OutcomeReport
 from .multivariate import MultivariateDrift, multivariate_drift, separability_for
+from .profile import BatchCheck, ReferenceProfile
 from .quality import DataQualityReport, check_quality
 from .performance import PerformanceDrift, cohort_performance, compare_performance, rolling_performance, score
 from .store import MonitoringStore
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 
 __all__ = [
     "ModelMonitor",
+    "ReferenceProfile",
+    "BatchCheck",
     "MonitoringReport",
     "OutcomeReport",
     "cohort_performance",
