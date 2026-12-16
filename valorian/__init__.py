@@ -18,6 +18,7 @@ from .drift import (
     PSI_MODERATE,
     PSI_SIGNIFICANT,
 )
+from .estimation import PerformanceEstimate, PerformanceEstimator, RealisedCheck
 from .driftscore import DriftScore, band_for, compute_driftscore, score_report
 from .monitor import ModelMonitor, MonitoringReport, OutcomeReport
 from .multivariate import MultivariateDrift, multivariate_drift, separability_for
@@ -40,6 +41,9 @@ __all__ = [
     "compute_driftscore",
     "score_report",
     "band_for",
+    "PerformanceEstimator",
+    "PerformanceEstimate",
+    "RealisedCheck",
     "MultivariateDrift",
     "multivariate_drift",
     "separability_for",

@@ -2,7 +2,7 @@
 
 ![tests](https://github.com/Don4chnge/valorian-intelligence/actions/workflows/tests.yml/badge.svg)
 
-**[Live dashboard](https://valorian-intelligence.streamlit.app)** · [Roadmap](ROADMAP.md)
+**[Live dashboard](https://valorian-intelligence.streamlit.app)** · **[Web dashboard on real data](https://don4chnge.github.io/valorian-intelligence/)** · **[Direction and validation report](https://don4chnge.github.io/valorian-intelligence/report.html)** · [Roadmap](ROADMAP.md)
 
 **ML observability: drift detection and performance monitoring for models already in production.**
 
@@ -315,6 +315,36 @@ Early outcomes are not always all one class, and the mixed case is the dangerous
 
 Re-sending a file is safe: predictions and outcomes already on file are counted as duplicates and left alone. An outcome that contradicts an earlier one is reported as a conflict and the original kept unless `overwrite=True`.
 
+### Before any outcome arrives: a forecast
+
+Logging predictions and waiting for outcomes gives the right answer late. `PerformanceEstimator` gives a provisional one on the day the batch is scored: a forecast of the model's ROC-AUC with a 95% range, from the predictions alone.
+
+```python
+from valorian import PerformanceEstimator
+
+est = PerformanceEstimator().fit(y_holdout, p_holdout)   # held-out reference rows
+forecast = est.estimate(p_live)                           # no outcomes needed
+print(forecast)   # Estimated roc_auc 0.7477 (-0.8% vs baseline), 95% range 0.7366 to 0.7596, n=41,443
+
+# months later, once the outcomes are in
+check = forecast.check_realised(realised_auc)
+print(check.verdict)   # consistent: the inputs explain the performance
+```
+
+It calibrates the model's scores on held-out reference data (Platt scaling), simulates each row's outcome from its calibrated probability, and scores the model against each simulation. Each of 200 simulations refits the calibration on a bootstrap resample, so the range carries calibration uncertainty as well as label noise. The idea follows confidence-based performance estimation, introduced in NannyML.
+
+The forecast assumes the relationship between inputs and outcome is unchanged, so on its own it cannot see concept drift. That assumption is what makes the second step useful: when the outcomes land, a realised score below the range is direct evidence that the relationship moved.
+
+`demo/build_evidence.py` runs it on both validation series:
+
+- **QLFS, five real quarters:** the realised ROC-AUC landed inside the label-free range every time, through the sample shift described below.
+- **Synthetic:** the input-shift months were consistent and only the concept-drift month fell outside, at 0.593 against a range of 0.613 to 0.690.
+- **Synthetic June:** the measured-performance check confirms a drop (ROC-AUC 0.619, interval 0.593 to 0.648, baseline 0.653). Scored on 200 000 fresh rows under June's conditions, the same model's true AUC is 0.665, above the baseline: June was an unlucky batch, and the baseline, measured on 1 800 rows, is itself uncertain. The forecast called June consistent. This is the "baseline treated as exact" limitation below, measured.
+
+The first version calibrated with isotonic regression and was dropped: its staircase followed noise in the reference sample and biased forecasts upward by about 0.008 AUC on clean 50 000-row batches, enough to fall outside its own range on a healthy model.
+
+The same script renders `docs/index.html` (an animated web dashboard that replays both series) and `docs/report.html` from one evidence file, so the figures in each cannot drift apart. For the QLFS it measures the baseline on held-out households, kept whole: 0.7535, against the in-sample 0.7579 above.
+
 ### Cohorts
 
 An overall metric is an average, and an average can hold while one group inside it gets much worse. Pass `cohorts=` and the report carries a per-cohort table with intervals:
@@ -356,13 +386,16 @@ valorian/
   driftscore.py    0-100 composite score, with an inputs-only mode
   monitor.py       ModelMonitor orchestrator, health dimensions, status rules
   store.py         SQLite persistence and history queries
+  estimation.py    performance forecast before outcomes, and the realised check
 demo/run_demo.py   six months of simulated production with injected drift
 demo/run_qlfs.py   the same monitoring on real Stats SA labour force data
 demo/run_delayed_labels.py   outcomes arriving months after the predictions
 demo/qlfs_province_check.py  is the Province drift in the population or the sample?
+demo/build_evidence.py  both series plus the forecast; renders docs/index.html
+                   and docs/report.html from docs/data/evidence.json
 benchmarks/        false-positive and detection rates across seeds and sample
                    sizes, with Evidently run on the same samples
-tests/             212 tests, including "does not fire on clean data" and
+tests/             219 tests, including "does not fire on clean data" and
                    "never reports unmeasured performance as healthy"
 app.py             Streamlit dashboard, organised around the three questions
 ```
@@ -373,7 +406,7 @@ app.py             Streamlit dashboard, organised around the three questions
 
 Stated plainly, because a monitoring tool that oversells itself is a liability:
 
-- **Concept drift detection needs labels, so it runs on a lag.** You learn that August's predictions were wrong only once August's outcomes arrive. For credit or churn that lag can be months. Input drift is the early warning; performance drift is the confirmation.
+- **Concept drift detection needs labels, so it runs on a lag.** You learn that August's predictions were wrong only once August's outcomes arrive. For credit or churn that lag can be months. Input drift is the early warning; performance drift is the confirmation. The forecast narrows the gap for decay the inputs explain, but by construction it cannot see a changed input-to-outcome relationship until outcomes arrive.
 - **Label coverage guards against biased early outcomes; it does not correct for them.** At 80% coverage the missing fifth can still differ from the rest, and nothing here models *why* an outcome is late. The delayed-label path has been tested on constructed cases only, not on a real portfolio with real maturation.
 - **Cohort verdicts are corrected for how many cohorts there are, conservatively.** A cohort's drop is `confirmed` only if an interval widened for the number of cohorts judged still excludes its baseline. With twenty unchanged cohorts of 150 rows, at least one was falsely confirmed in 8 of 15 batches without the correction and none with it. The price is power on small cohorts, and the widening rests on a normal approximation. Cohort baselines have to be supplied — nothing estimates them.
 - **One cohort label per prediction.** Intersections (province × product) have to be built into the label by the caller.
@@ -384,11 +417,12 @@ Stated plainly, because a monitoring tool that oversells itself is a liability:
 - **The per-feature tests look at one feature at a time.** A shift in the *correlation* between two features — each individually stable — is invisible to them. `ModelMonitor(multivariate=True)` adds the joint-distribution test, but it is off by default because it fits a forest per batch, and it does not feed the DriftScore.
 - **Only clear multivariate separability changes the status.** An AUC of 0.65 or more with every feature individually stable lifts input shift to `watch`. Mild separability (0.55–0.65) is reported and stored but does not, because at production sample sizes a classifier finds that much between almost any two real batches. Those cutoffs are conventions.
 - **Multivariate attribution splits credit unreliably between correlated features.** Shuffling one of two correlated features leaves the classifier the other to fall back on, so both can look less important than they are. Province and geography type are related in the QLFS, so their individual shares are rougher than the ranking.
-- **The performance interval treats the baseline as exact.** `confirmed` says a drop is clear of sampling noise in the *current* batch. The baseline is itself an estimate, and one measured on training data is optimistic. The interval also assumes independent rows.
+- **The performance interval treats the baseline as exact.** `confirmed` says a drop is clear of sampling noise in the *current* batch. The baseline is itself an estimate, and one measured on training data is optimistic. The interval also assumes independent rows. Synthetic June shows the cost: a drop confirmed against a 1 800-row baseline that the model's true performance does not have.
 - **The interval informs; it does not overrule.** A drop past the threshold is still reported as `degraded` when its interval includes the baseline. The alert says it may be noise, and `confirmed` is `False`.
 - **Data-quality checks compare against the reference frame, not a declared contract.** Renamed columns show up as one missing plus one extra; value ranges and invalid categories are not validated.
 - **The thresholds are conventions, not laws.** 0.10 and 0.25 come from credit risk practice. Any serious deployment should calibrate them against its own history of what did and did not turn out to matter.
 - **The headline demo uses synthetic data.** That is deliberate — it is the only way to have ground truth about drift — but performance on synthetic data is not evidence of performance on real data. The QLFS run above is one real-data check; it is a single dataset in which nothing broke, so it shows the detector stays quiet, not that it catches real failures.
+- **The forecast needs a calibrated, out-of-sample reference.** Calibrate it on rows the model was not trained on. It is ROC-AUC only in the tests so far, and on the QLFS it has been checked in one direction: it stayed consistent when nothing broke.
 - **Alpha software.** Local SQLite, no ingestion API, no access control. Not production-ready.
 
 ---
