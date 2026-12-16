@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **`PerformanceEstimator`**: forecasts ROC-AUC with a 95% range for a batch
+  whose outcomes have not arrived, from the predictions alone (Platt
+  calibration on held-out reference rows, 200 simulations with bootstrap
+  refits). `check_realised` compares the eventual score to the range; below
+  it is evidence of concept drift or a label or pipeline fault.
+- **`demo/build_evidence.py`**: runs the synthetic and QLFS series with the
+  forecast, measures the synthetic model's true AUC on 200 000 rows per month,
+  and renders `docs/index.html` (web dashboard) and `docs/report.html` from
+  one `docs/data/evidence.json`.
+- 7 new tests (212 -> 219).
+
+### Found
+
+- **Synthetic June's confirmed drop is not real.** Its interval sits below a
+  baseline measured on 1 800 rows, but the model's true AUC under June's
+  inputs is above that baseline. A measured case of the documented "baseline
+  treated as exact" limitation; the forecast called June consistent.
+
 ## 0.7.0
 
 Fixes a blind spot for features with heavily repeated values, and lets a model

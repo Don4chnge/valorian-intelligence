@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Valorian direction report</title>
+<meta name="claude:search" content="A strategy and validation report for an open-source machine learning monitoring library. It reviews which model-monitoring vendors left tabular models, the gaps users are left with, regulatory deadlines, and test results on real South African labour survey data, then sets a direction and roadmap. Clean white research-paper layout with status rows, timelines and result tables.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0a0d13);--panel:light-dark(#f4f6fa,#10141c);--line:light-dark(#e3e6ec,#1e2431);
+--ink:light-dark(#0e121a,#e8ecf3);--mute:light-dark(#5b6476,#8b93a7);--faint:light-dark(#b9c0cc,#3a4255);
+--blue:light-dark(#1f5fe0,#4c8dff);--ok:light-dark(#178a52,#2fbf71);--warn:light-dark(#b8761a,#e8a33d);--bad:light-dark(#c8303a,#ff5a62)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+:root{--logo:url(/*LOGO*/);--mark:url(/*MARK*/)}
+.logo,.mark{display:block;background:var(--ink);-webkit-mask:var(--logo) center/contain no-repeat;mask:var(--logo) center/contain no-repeat}
+.mark{-webkit-mask-image:var(--mark);mask-image:var(--mark)}
+.hero .logo{width:clamp(150px,18vw,200px);aspect-ratio:747/559;margin-bottom:18px}
+
+html,body{margin:0}html{scroll-padding-top:72px}
+body{background:var(--bg);color:var(--ink);font:16.5px/1.62 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+.band{padding-block:clamp(26px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1040px;margin:0 auto}
+.read{max-width:68ch}
+.num,code{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;font-size:.92em}
+a{color:var(--blue)}
+.hero{background:var(--panel);border-bottom:1px solid var(--line)}
+.by{color:var(--mute);font-size:14px;margin:0}
+h1{font:300 clamp(32px,4.8vw,52px)/1.05 "Inter Tight",Inter,sans-serif;letter-spacing:-.02em;margin:14px 0 18px;max-width:24ch}
+h2{font:500 clamp(24px,3vw,32px)/1.12 "Inter Tight",Inter,sans-serif;letter-spacing:-.01em;margin:0 0 14px;max-width:30ch}
+h3{font:600 17px/1.3 Inter,sans-serif;margin:26px 0 6px}
+p{margin:0 0 14px}
+.lead{font-size:19px;line-height:1.55;max-width:62ch}
+.do{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px;margin-top:26px}
+.do div{border-top:2px solid var(--blue);padding-top:12px}
+.do b{display:block;font:500 17px/1.3 "Inter Tight",Inter,sans-serif;margin-bottom:4px}
+.do span{color:var(--mute);font-size:15px}
+nav.scroll{display:flex;gap:6px 18px;overflow-x:auto;white-space:nowrap;font-size:14px;padding:14px max(5vw,16px);border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:2}
+nav a{flex:none;color:var(--mute);text-decoration:none}nav a:hover{color:var(--ink)}
+@media(max-width:900px){nav.scroll{position:static}}
+section+section{border-top:1px solid var(--line)}
+.map{display:flex;flex-direction:column;gap:2px;margin:22px 0 8px}
+.row{display:grid;grid-template-columns:150px 110px minmax(0,1fr);gap:14px;align-items:baseline;padding:11px 0;border-bottom:1px solid var(--line)}
+.row b{font-weight:600}.row .st{font-size:13px;font-weight:600}
+.row p{margin:0;color:var(--mute);font-size:15px}
+.row.us{border:1px solid var(--blue);border-radius:10px;padding:12px 14px;margin-top:10px}
+@media(max-width:640px){.row{grid-template-columns:minmax(0,1fr) auto}.row p{grid-column:1/-1}}
+.gaps{display:grid;grid-template-columns:minmax(0,1fr);gap:0;margin-top:10px}
+.gap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;padding:18px 0;border-bottom:1px solid var(--line)}
+.gap h3{margin:0 0 4px}.gap p{color:var(--mute);margin:0;font-size:15.5px}
+.gap .v{border-left:2px solid var(--blue);padding-left:16px}
+.gap .v em{font-style:normal;font-size:13px;font-weight:600;color:var(--blue);display:block;margin-bottom:2px}
+.gap .v em.plan{color:var(--warn)}
+@media(max-width:700px){.gap{grid-template-columns:minmax(0,1fr);gap:10px}}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:26px;margin:24px 0}
+.figs .big{font:300 clamp(36px,4.4vw,50px)/1 "Inter Tight",Inter,sans-serif}
+.figs p{color:var(--mute);font-size:15px;margin:8px 0 0}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14.5px;margin:10px 0 6px}
+th{font-weight:500;color:var(--mute);text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+td.bad{color:var(--bad);font-weight:600}
+.cap{font-size:14px;color:var(--mute)}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0;margin-top:18px;border-top:2px solid var(--line)}
+.steps div{padding:14px 16px 8px 0;position:relative}
+.steps div::before{content:"";position:absolute;top:-7px;left:0;width:12px;height:12px;border-radius:50%;background:var(--bg);border:2px solid var(--blue)}
+.steps div.past::before{background:var(--blue)}
+.steps .d{font:500 14px "JetBrains Mono",monospace;color:var(--blue)}
+.steps b{display:block;margin:4px 0 2px}
+.steps p{color:var(--mute);font-size:14.5px;margin:0}
+.lanes{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:22px;margin-top:20px}
+.lanes div{background:var(--panel);border-radius:12px;padding:18px 20px}
+.lanes h3{margin:0 0 8px}
+.lanes ul{margin:0;padding-left:18px;color:var(--mute);font-size:15px}
+.lanes li{margin:6px 0}
+.flag{font-size:13px;font-weight:600;color:var(--warn)}
+ol.src{font-size:14px;color:var(--mute);padding-left:22px}
+ol.src li{margin:6px 0;overflow-wrap:anywhere}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band hero"><div class="wrap">
+  <span class="logo" role="img" aria-label="Valorian Intelligence. It's possible for the one who believes."></span>
+  <p class="by">Valorian Intelligence · Direction and validation report · Thabang Manyama · 16 December 2026</p>
+  <h1>Monitoring vendors have left tabular models. Valorian should take the ground they left.</h1>
+  <p class="lead">Between December 2024 and November 2026 most of the companies that monitored classic tabular models (credit, fraud, churn, pricing) were acquired, shut down, closed their hosted product, or moved to LLM tooling. In the same period regulators in the US, the EU and South Africa set out new expectations for ongoing model monitoring. Valorian is already a working, tested monitor for these models. This report recommends it become <b>the local-first, regulator-ready monitor for tabular models in regulated, data-resident markets, starting with South African financial services</b>, and shows the evidence that it works on real data.</p>
+  <div class="do">
+    <div><b>Position on what others dropped</b><span>Tabular models, label-free performance estimates and on-premise use. No LLM features.</span></div>
+    <div><b>Respond to the SA discussion paper</b><span>Comments on the FSCA, PA and SARB AI paper close on 26 February 2027. A submission backed by this evidence puts Valorian on record.</span></div>
+    <div><b>Ship the model-risk report next</b><span>An exported monitoring report mapped to model-risk guidance is what a bank's validation team can file.</span></div>
+  </div>
+</div></header>
+
+<nav class="scroll" aria-label="Sections">
+  <a href="#market">Market</a><a href="#gaps">Gaps</a><a href="#proof">Proof on real data</a><a href="#corrections">Corrections</a><a href="#regulation">Regulation</a><a href="#direction">Direction</a><a href="#risks">Risks</a><a href="#sources">Sources</a>
+</nav>
+
+<section class="band" id="market"><div class="wrap">
+  <h2>The tabular monitoring market emptied in two years</h2>
+  <p class="read">Status of each vendor as of 16 December 2026, from company announcements, documentation and repository activity. Items marked <span class="flag">reported</span> come from press coverage that could not be confirmed with the company.</p>
+  <div class="map" id="map"></div>
+</div></section>
+
+<section class="band" id="gaps"><div class="wrap">
+  <h2>Five gaps users are left with, and what Valorian does about each</h2>
+  <p class="read">Each gap is drawn from vendor documentation, open issues or regulatory text, not from opinion. Blue marks what Valorian ships in this release; amber marks what it does not do yet.</p>
+  <div class="gaps" id="gapl"></div>
+</div></section>
+
+<section class="band" id="proof"><div class="wrap">
+  <h2>On five quarters of real Stats SA data, the label-free forecast held every time</h2>
+  <p class="read">An employment classifier was trained on the Quarterly Labour Force Survey for 2021 Q4 (Statistics South Africa microdata, people aged 15 to 64) and monitored over the next five quarters with nothing injected. For each quarter Valorian forecast the model's ROC-AUC from its predictions alone, then the real score was computed from the real outcomes. The model was trained on 70% of the reference quarter's households; the other 30%, kept whole, set the baseline and calibrated the forecast.</p>
+  <div class="figs" id="figs"></div>
+  <div class="scroll"><table class="stack" id="t-qlfs"><thead><tr><th>Quarter</th><th>Rows</th><th>Employed</th><th>Worst PSI</th><th>Forecast range</th><th>Realised</th><th>DriftScore</th><th>Joint-shift AUC</th></tr></thead><tbody></tbody></table></div>
+  <p class="cap">Forecast range is the 95% interval from 200 simulations, each refitting the calibration on a bootstrap of the held-out data. Joint-shift AUC is how well a classifier tells the quarter apart from the reference, with each household kept in one cross-validation fold; 0.5 means not at all.</p>
+
+  <h3>The survey's reach moved; the country and the model did not</h3>
+  <p class="read" id="cov-p"></p>
+  <p class="read">The QLFS is a rotating panel: about half of 2022 Q1's households were also in the reference quarter, falling to none by 2022 Q4. Early quarters are therefore not independent tests, which is one more reason the forecast's record should be read as five consistent readings on one survey, not five independent proofs.</p>
+
+  <h3>On planted faults, the forecast flagged only the fault inputs cannot explain</h3>
+  <p class="read">The synthetic credit model has three faults planted on purpose. June and July change the inputs (lower incomes, a different provincial mix); August changes the relationship between income and default while every input stays normal. Input monitoring alarms loudest in July, when the model is fine, and sees nothing in August, when it is broken. The forecast stays consistent for June and July and is breached only in August.</p>
+  <div class="scroll"><table class="stack" id="t-syn"><thead><tr><th>Month</th><th>What was planted</th><th>Worst PSI</th><th>Inputs-only score</th><th>Forecast range</th><th>Realised</th><th>Reading</th></tr></thead><tbody></tbody></table></div>
+</div></section>
+
+<section class="band" id="corrections"><div class="wrap">
+  <h2>What testing corrected</h2>
+  <p class="read">A monitoring tool is only as credible as its record of catching its own mistakes. Three findings from building this release.</p>
+  <div class="gaps">
+    <div class="gap"><div><h3>The first forecast was biased upward</h3><p>Isotonic calibration followed noise in the held-out data and made outcomes look more predictable than they are. On clean 50 000-row batches it forecast about 0.008 AUC too high, outside its own interval: a false alarm on a healthy model.</p></div><div class="v"><em>Fixed</em><p>Two-parameter Platt calibration, plus bootstrap refits so the range carries calibration uncertainty. Every input-shift case now falls inside and concept drift falls outside.</p></div></div>
+    <div class="gap"><div><h3 id="june-h">June's confirmed drop is not real</h3><p id="june-p"></p></div><div class="v"><em class="plan">Open</em><p>The measured-performance check treats the baseline as an exact number, though it is itself measured on a sample, and its own documentation says so. The fix is to carry the baseline's uncertainty into the comparison; it is the next change in the roadmap.</p></div></div>
+    <div class="gap"><div><h3>The baseline was measured on training households</h3><p>The README's QLFS baseline of 0.7579 is in-sample. People in one household share a province and a settlement type, so a split by person also leaks between training and validation.</p></div><div class="v"><em>Fixed for the forecast</em><p>The baseline is now measured on held-out households, kept whole: <span id="base-q"></span>. The forecast is calibrated on the same rows.</p></div></div>
+  </div>
+</div></section>
+
+<section class="band" id="regulation"><div class="wrap">
+  <h2>Regulators are asking for ongoing monitoring as vendors leave</h2>
+  <p class="read">None of these documents names a tool or a metric. Each expects a firm to show its models still work after deployment.</p>
+  <div class="steps" id="steps"></div>
+  <p class="cap" style="margin-top:14px">EU dates follow the Digital Omnibus on AI as reported by the European Parliament legislative train; the final text was not checked against EUR-Lex. A 2025 SARB and FSCA report cited a Prudential Authority survey in which 28% of AI-adopting institutions had model validation in place; that figure comes from a secondary source.</p>
+</div></section>
+
+<section class="band" id="direction"><div class="wrap">
+  <h2>Direction: narrow, local, and provable</h2>
+  <p class="read"><b>Who it is for.</b> Model risk and data science teams at South African banks, insurers and lenders, and public bodies such as statistics agencies, who run tabular models, must keep data in their own environment, and need to show a regulator that monitoring is in place. The same need exists across other African and emerging markets with data-residency rules.</p>
+  <p class="read"><b>What it is not.</b> Not an LLM or agent observability tool, where well-funded vendors already compete, and not a hosted service. The library stays MIT-licensed and runs where the data lives.</p>
+  <div class="lanes">
+    <div><h3>Shipped in this release</h3><ul>
+      <li>Label-free performance forecast with a 95% range, and a realised-score check that flags concept drift when labels land</li>
+      <li>One evidence build that drives the dashboard, the README and this report</li>
+      <li>A live web dashboard on real data, hostable on GitHub Pages with no server</li>
+      <li>A household-aware held-out baseline for the real-data evidence</li>
+      <li>219 automated tests, all passing</li></ul></div>
+    <div><h3>Next 90 days</h3><ul>
+      <li>Model-risk report export: a dated PDF or HTML record per run, with the evidence a validator asks for</li>
+      <li><code>valorian check</code> command for scheduled runs, with email or webhook alerts</li>
+      <li>Carry the baseline's own uncertainty into the measured-performance check, so an unlucky batch is not confirmed as decay</li>
+      <li>Submission to the SA AI discussion paper before 26 February 2027</li></ul></div>
+    <div><h3>Next 12 months</h3><ul>
+      <li>One on-premise pilot with a South African lender or insurer</li>
+      <li>Validation on a second real dataset with a known structural break</li>
+      <li>Paid model-validation reports and setup for regulated firms; the library stays free</li></ul></div>
+  </div>
+</div></section>
+
+<section class="band" id="risks"><div class="wrap">
+  <h2>Risks and limits</h2>
+  <div class="read">
+    <p><b>Open-source monitoring has a poor commercial record.</b> NannyML, WhyLabs and Aporia were all absorbed. The plan relies on services and validation reports, not on selling the library.</p>
+    <p><b>The forecast assumes the input-to-outcome relationship holds.</b> It cannot see concept drift until labels arrive. That is why it is paired with the realised-score check rather than presented alone.</p>
+    <p><b>The real-data case is one model on one survey.</b> It shows no false alarms and a correct forecast across five quarters; it has not yet faced a real concept-drift event. A second dataset with a known break is on the roadmap for that reason.</p>
+    <p><b>Market sizes vary tenfold by source</b> (about $1.2 billion to $2.9 billion in 2025 for AI observability), and nearly all include LLM tooling. No figure for the tabular part was found.</p>
+  </div>
+</div></section>
+
+<section class="band" id="sources"><div class="wrap">
+  <h2>Sources</h2>
+  <ol class="src" id="src"></ol>
+  <p class="cap">Data: Statistics South Africa, Quarterly Labour Force Survey microdata, 2021 Q4 to 2023 Q1. Every result here is reproduced by <code>python demo/build_evidence.py</code> and <code>python demo/permutation_check.py</code> in <a href="https://github.com/Don4chnge/valorian-intelligence">github.com/Don4chnge/valorian-intelligence</a>. Live dashboard: <a href="https://don4chnge.github.io/valorian-intelligence/">don4chnge.github.io/valorian-intelligence</a>.</p>
+</div></section>
+
+<script>
+{
+const DATA = /*EVIDENCE*/null;
+const $ = s => document.querySelector(s);
+const esc = v => String(v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const f3 = x => x.toFixed(3), f4 = x => x.toFixed(4);
+const BAND = {healthy:'--ok', watch:'--warn', degraded:'--warn', critical:'--bad'};
+
+const ST = {gone:['Gone','--bad'], sold:['Acquired','--bad'], pivot:['Moved to LLMs','--warn'], closed:['Restricted','--warn'], alive:['Maintained','--ok']};
+const vendors = [
+  ['NannyML','sold','Bought by Soda in June 2025. The open-source library, the main tool for estimating performance without labels, has had no release since July 2025.',[3]],
+  ['WhyLabs','gone','Wound down in 2025 and open-sourced; the team reportedly joined Apple. whylogs has had no release since December 2024.',[4]],
+  ['Aporia','sold','Acquired by Coralogix in December 2024; now part of its AI guardrails product.',[5]],
+  ['Fiddler AI','sold','CrowdStrike agreed to acquire it on 3 November 2026, to become agent security tooling. Not yet closed.',[6]],
+  ['SageMaker Model Monitor','closed','Closed to new AWS customers from 30 July 2026, no new features. AWS points users to open-source Evidently instead.',[7]],
+  ['Alibi Detect','closed','Seldon moved it to the Business Source Licence in January 2024; production use needs a paid licence.',[8]],
+  ['Giskard','pivot','Version 3 is rebuilt for LLM agents; the tabular scan has "no v3 equivalent planned".',[9]],
+  ['Arize AI','pivot','Raised $70M in February 2025; pricing and product now centre on LLM and agent tracing.',[10]],
+  ['Deepchecks','pivot','Company now sells LLM evaluation; the tabular open-source package last released in December 2024.',[11]],
+  ['Evidently AI','alive','The remaining open-source standard. Its hosted cloud has closed, and an October 2026 issue reports its default chi-square test over-flags drift on identical data.',[1,2]],
+];
+$('#map').innerHTML = vendors.map(([n, s, t, r]) => `<div class="row"><b>${esc(n)}</b><span class="st" style="color:var(${ST[s][1]})"><span class="dot" style="background:var(${ST[s][1]})"></span>${ST[s][0]}</span><p>${esc(t)} <span class="cap">[${r.join(', ')}]</span>${n === 'WhyLabs' ? ' <span class="flag">reported</span>' : ''}</p></div>`).join('')
+  + `<div class="row us"><b>Valorian</b><span class="st" style="color:var(--blue)"><span class="dot" style="background:var(--blue)"></span>Maintained</span><p>MIT-licensed, local, tabular only. Two-sample chi-square on a contingency table, so it does not share Evidently's reported defect. Validated on real Stats SA data.</p></div>`;
+
+const gaps = [
+  ['Performance before the labels arrive','Credit and churn outcomes take months to land. NannyML was the main open-source way to estimate performance in the meantime, and it is dormant. AWS\'s own replacement guide needs a separate "delayed ground truth" pipeline.',
+   true,'A label-free ROC-AUC forecast with a 95% range (new in this release). Valorian already logs predictions, attaches outcomes as they arrive and withholds a verdict until 80% have landed; when they do, realised performance outside the range is direct evidence of concept drift.'],
+  ['Alarms people stop reading','An ICLR 2026 workshop paper found per-test false positives compound into frequent alarms, and PSI is unstable on small batches.',
+   true,'Alerts lead with effect size (PSI) and treat p-values as supporting evidence. Zero false alarms across five real quarters, while p-values went as low as 1e-226.'],
+  ['Data that cannot leave the building','Hosted products are closing (Evidently Cloud, SageMaker Model Monitor for new customers), and no vendor was found that focuses on African or data-resident regulated markets.',
+   true,'Runs inside the user\'s environment with SQLite history and a dashboard that is a single static file. A ReferenceProfile summarises the training data to JSON, so a model can be monitored where the training data is not allowed to go.'],
+  ['A record a regulator can read','Guidance asks firms to show ongoing monitoring and validation. A chart in a vendor\'s app is not a dated record a validator can file.',
+   false,'Planned: a per-run model-risk report export, mapped to Fed SR 26-2 and the SA discussion paper\'s model-risk section.'],
+  ['Statistics that hold up','Evidently issue #1969 reports its default categorical test treats the reference sample as exact expected counts and flags drift on identical data. Alibi Detect\'s rigorous detectors now need a paid licence for production.',
+   true,'Frozen reference bins, a two-sample contingency test, a household- or customer-aware joint-distribution test, and a published benchmark against Evidently on the same samples, including the cases where Valorian is less sensitive.'],
+];
+$('#gapl').innerHTML = gaps.map(([h, p, done, v]) => `<div class="gap"><div><h3>${esc(h)}</h3><p>${esc(p)}</p></div><div class="v"><em class="${done ? '' : 'plan'}">${done ? 'In Valorian now' : 'Not yet'}</em><p>${esc(v)}</p></div></div>`).join('');
+
+const Q = DATA.scenarios.find(s => s.key === 'qlfs'), Y = DATA.scenarios.find(s => s.key === 'synthetic');
+const P = DATA.permutation || {};
+const inside = Q.batches.filter(b => !b.realised_check.outside_range).length;
+const maxpsi = Math.max(...Q.batches.flatMap(b => b.features.map(f => f.psi)));
+const pc = x => (x * 100).toFixed(1) + '%';
+const cov = Q.coverage.rows, c0 = cov[0], cN = cov[cov.length - 1];
+$('#figs').innerHTML = [
+  [`${inside} of ${Q.batches.length}`, 'quarters where the real score landed inside the forecast made without labels'],
+  ['0', `false alarms; the worst single-feature PSI was ${f4(maxpsi)}, below the 0.10 line`],
+  [`${pc(c0.gauteng_sample_share)} to ${pc(cN.gauteng_sample_share)}`, `Gauteng's share of respondents, while its share of the population stayed at ${pc(cN.gauteng_population_share)}`],
+].map(([a, b]) => `<div><div class="big num">${esc(a)}</div><p>${esc(b)}</p></div>`).join('');
+$('#cov-p').textContent = `The employment rate rose from ${pc(Q.batches[0].target_rate)} to ${pc(Q.batches[Q.batches.length - 1].target_rate)} as the labour market recovered from COVID, and the inputs shifted. No single feature crossed the 0.10 PSI line, so per-feature monitoring stayed quiet. The joint-distribution test did not: in ${P.batch ? P.batch.replace('Q', ' Q') : '2023 Q1'} a classifier separated the quarter from the reference with AUC ${P.auc}, and none of ${P.n_permutations} refits with whole households reassigned at random reached it (p = ${P.p}). Valorian's own province check, using Stats SA's survey weights, shows what moved: Gauteng went from ${pc(c0.gauteng_sample_share)} of respondents in ${c0.quarter.replace('Q', ' Q')} to ${pc(cN.gauteng_sample_share)} in ${cN.quarter.replace('Q', ' Q')}, while its share of the population stayed at ${pc(cN.gauteng_population_share)}. The survey's coverage changed, in step with the return to face-to-face interviewing (the timing fits, but does not prove the cause); the country did not. That is exactly the kind of input change the forecast exists to absorb, and it correctly predicted the model would hold.`;
+const J = Y.batches.find(b => b.batch === '2026-06'), jt = (Y.true_auc || {})['2026-06'];
+$('#june-p').textContent = `June's measured ROC-AUC was ${f3(J.performance.realised)}, and its 95% interval (${f3(J.performance.ci_low)} to ${f3(J.performance.ci_high)}) sits below the ${f3(Y.baseline_auc)} baseline, so Valorian's measured-performance check marks the drop as confirmed and the batch critical. Only the inputs were changed in June. Scored on 200 000 fresh rows under June's conditions, the same model's true AUC is ${f3(jt)}, above the baseline. June was an unlucky batch. The label-free forecast, which carries calibration uncertainty, called it consistent.`;
+$('#base-q').textContent = `${f4(Q.baseline_auc)} on ${Q.n_holdout.toLocaleString('en-ZA')} respondents`;
+$('#t-qlfs tbody').innerHTML = Q.batches.map(b => {
+  const c = b.realised_check, w = Math.max(...b.features.map(f => f.psi));
+  return `<tr><td class="num">${esc(b.batch)}</td><td class="num">${b.n.toLocaleString('en-ZA')}</td><td class="num">${(b.target_rate * 100).toFixed(1)}%</td><td class="num">${f4(w)}</td><td class="num">${f3(c.lower)} to ${f3(c.upper)}</td><td class="num ${c.outside_range ? 'bad' : ''}">${f4(c.realised)}</td><td class="num"><span class="dot" style="background:var(${BAND[b.driftscore.band]})"></span>${b.driftscore.score.toFixed(1)}</td><td class="num">${f3(b.multivariate.auc)}</td></tr>`;
+}).join('');
+$('#t-syn tbody').innerHTML = Y.batches.map(b => {
+  const c = b.realised_check, w = Math.max(...b.features.map(f => f.psi));
+  const note = b.note.replace(/^planted: /, '');
+  return `<tr><td class="num">${esc(b.batch)}</td><td>${esc(note.charAt(0).toUpperCase() + note.slice(1))}</td><td class="num">${f4(w)}</td><td class="num"><span class="dot" style="background:var(${BAND[b.driftscore_inputs_only.band]})"></span>${b.driftscore_inputs_only.score.toFixed(0)}</td><td class="num">${f3(c.lower)} to ${f3(c.upper)}</td><td class="num ${c.outside_range ? 'bad' : ''}">${f4(c.realised)}</td><td>${c.outside_range ? 'Concept drift flagged' : 'Consistent'}</td></tr>`;
+}).join('');
+
+const steps = [
+  ['17 Apr 2026', 'US: SR 26-2 replaces SR 11-7', 'The Fed, OCC and FDIC replaced 2011 model-risk guidance. Risk-based and not binding, but ongoing monitoring and vendor-model validation stay expected [12, 13].', true],
+  ['1 Dec 2026', 'South Africa: AI discussion paper', 'FSCA, Prudential Authority and SARB paper on AI governance in financial services; its model-risk section covers machine learning. It does not yet mention drift or monitoring [14].', true],
+  ['26 Feb 2027', 'Comments close', 'The window to put real-data monitoring evidence in front of SA regulators [14].', false],
+  ['2 Dec 2027', 'EU: high-risk obligations', 'Post-market monitoring (Article 72) for stand-alone high-risk systems, which include credit scoring, after the Digital Omnibus delay [15].', false],
+];
+$('#steps').innerHTML = steps.map(([d, h, p, past]) => `<div class="${past ? 'past' : ''}"><span class="d">${esc(d)}</span><b>${esc(h)}</b><p>${esc(p)}</p></div>`).join('');
+
+const src = [
+  'Evidently AI documentation, "Evidently Cloud is no longer available as a SaaS product". https://docs.evidentlyai.com/docs/setup/cloud',
+  'Evidently GitHub issue #1969, chi-square drift on identical distributions, October 2026. https://github.com/evidentlyai/evidently/issues/1969',
+  'Soda, "Soda acquires NannyML", June 2025. https://soda.io/blog/soda-acquires-nannyml',
+  'GeekWire, founders at WhyLabs join Apple, 2025. https://www.geekwire.com/2025/founders-at-seattle-startup-whylabs-join-apple-following-under-the-radar-acquisition',
+  'TechCrunch, "Coralogix acquires AI observability platform Aporia", 23 December 2024. https://techcrunch.com/2024/12/23/coralogix-acquires-ai-observability-platform-aporia',
+  'CrowdStrike press release, agreement to acquire Fiddler, 3 November 2026. https://www.crowdstrike.com/en-us/press-releases/crowdstrike-to-acquire-fiddler-to-deliver-agent-observability/',
+  'AWS documentation, SageMaker Model Monitor availability change. https://docs.aws.amazon.com/sagemaker/latest/dg/model-monitor-availability-change.html',
+  'Seldon licensing FAQ, Business Source Licence 1.1. https://seldon.io/resources/licensing-faqs',
+  'Giskard documentation, migrating from v2. https://docs.giskard.ai/oss/migrate-from-v2',
+  'Arize AI pricing. https://arize.com/pricing/',
+  'Deepchecks product site and GitHub releases. https://deepchecks.com',
+  'Federal Reserve, SR 26-2, 17 April 2026. https://www.federalreserve.gov/supervisionreg/srletters/sr2602.htm',
+  'OCC news release 2026-29. https://occ.gov/news-issuances/news-releases/2026/nr-occ-2026-29.html',
+  'SARB, "Governance and regulatory considerations for artificial intelligence in the South African financial sector", 1 December 2026. https://www.resbank.co.za/en/home/publications/publication-detail-pages/media-releases/2026/ai-discussion-paper-release',
+  'European Parliament legislative train, Digital Omnibus on AI. https://www.europarl.europa.eu/legislative-train/package-digital-package/file-digital-omnibus-on-ai',
+  'False alarms in drift monitoring, ICLR 2026 workshop paper. https://arxiv.org/pdf/2607.17336',
+];
+$('#src').innerHTML = src.map(s => { const i = s.lastIndexOf(' http'); return `<li>${esc(s.slice(0, i))} <a href="${esc(s.slice(i + 1))}">${esc(s.slice(i + 1))}</a></li>`; }).join('');
+}
+</script>
+</body>
+</html>

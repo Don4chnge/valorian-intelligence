@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Valorian model monitor</title>
+<meta name="claude:search" content="A live monitoring console for a machine learning model, replaying real South African labour force survey batches and a synthetic credit model with planted faults. Each batch shows input drift per feature, a performance forecast made before labels arrive, and where the real score landed. Dark instrument-panel look with a moving uncertainty swarm, morphing distribution bars and an evidence table.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f7f9,#0a0d13);--panel:light-dark(#ffffff,#10141c);--line:light-dark(#e1e4ea,#1e2431);
+--ink:light-dark(#0e121a,#e8ecf3);--mute:light-dark(#5b6476,#8b93a7);--faint:light-dark(#9aa2b2,#4a5265);
+--blue:light-dark(#1f5fe0,#4c8dff);--ok:light-dark(#178a52,#2fbf71);--warn:light-dark(#b8761a,#e8a33d);--bad:light-dark(#c8303a,#ff5a62)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+:root{--logo:url(/*LOGO*/);--mark:url(/*MARK*/)}
+.logo,.mark{display:block;background:var(--ink);-webkit-mask:var(--logo) center/contain no-repeat;mask:var(--logo) center/contain no-repeat}
+.mark{-webkit-mask-image:var(--mark);mask-image:var(--mark)}
+
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+.band{padding-block:clamp(22px,3.4vw,52px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.num,code{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+header.band{padding-bottom:0}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;justify-content:space-between}
+.brand{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;font:600 17px/1 "Inter Tight",Inter,sans-serif}
+.brand .mark{width:42px;aspect-ratio:353/260}
+.brand small{font:400 13px Inter,sans-serif;color:var(--mute);display:flex;align-items:center;gap:6px}
+.brand i{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 0 var(--ok);animation:beat 2.4s infinite}
+@keyframes beat{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 60%,transparent)}70%{box-shadow:0 0 0 9px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.seg{display:flex;flex-wrap:wrap;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px}
+.seg button{min-height:40px;padding:0 14px;border:0;border-radius:7px;background:none;color:var(--mute);font:500 14px Inter,sans-serif;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+h1{font:300 clamp(30px,4.6vw,50px)/1.06 "Inter Tight",Inter,sans-serif;letter-spacing:-.02em;margin:28px 0 10px;max-width:22ch}
+.lede{color:var(--mute);max-width:68ch;margin:0}
+.lede b{color:var(--ink);font-weight:500}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:0;margin-top:26px;border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden}
+@media(max-width:900px){.stage{grid-template-columns:minmax(0,1fr)}}
+.plot{position:relative;min-height:380px;height:52vh;max-height:520px}
+canvas{display:block;width:100%;height:100%}
+.phase{position:absolute;right:16px;top:14px;display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mute)}
+.phase b{font-weight:500;color:var(--ink)}
+.read{border-left:1px solid var(--line);padding:20px;display:flex;flex-direction:column;gap:18px}
+@media(max-width:900px){.read{border-left:0;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}}
+.read .k{font-size:13px;color:var(--mute)}
+.read .v{font:500 30px/1.1 "Inter Tight",Inter,sans-serif;margin-top:2px}
+.read .s{font-size:13px;color:var(--mute);margin-top:2px}
+.verdict{font-size:14px;line-height:1.45;padding:12px 14px;border-radius:10px;background:color-mix(in srgb,var(--c,var(--ok)) 12%,transparent);color:var(--ink);border:1px solid color-mix(in srgb,var(--c,var(--ok)) 35%,transparent)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px;border-top:1px solid var(--line);grid-column:1/-1}
+.ctl button{min-height:44px;min-width:44px;padding:0 14px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);font:500 14px Inter,sans-serif;cursor:pointer}
+.ctl .steps{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+.ctl .steps button{min-width:72px;font-family:"JetBrains Mono",monospace;font-size:13px}
+.ctl .steps button[aria-current=true]{border-color:var(--blue);color:var(--blue)}
+h2{font:500 clamp(22px,2.6vw,30px)/1.15 "Inter Tight",Inter,sans-serif;margin:0 0 6px;letter-spacing:-.01em}
+.sub{color:var(--mute);margin:0 0 22px;max-width:70ch}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+@media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.feat{display:grid;grid-template-columns:130px minmax(0,1fr) 70px;gap:12px;align-items:center;padding:10px 12px;border-radius:9px;cursor:pointer;border:1px solid transparent;width:100%;background:none;color:inherit;font:inherit;text-align:left}
+.feat:hover{background:var(--panel)}
+.feat[aria-pressed=true]{background:var(--panel);border-color:var(--line)}
+.track{position:relative;height:10px;border-radius:5px;background:var(--line)}
+.track .fill{position:absolute;inset:0 auto 0 0;border-radius:5px;transition:width .9s cubic-bezier(.2,.8,.2,1),background .6s}
+.track .t{position:absolute;top:-4px;bottom:-4px;width:1px;background:var(--faint)}
+.scale{display:grid;grid-template-columns:130px minmax(0,1fr) 70px;gap:12px;padding:0 12px;font-size:13px;color:var(--mute)}
+.scale div{position:relative;height:18px}.scale div span{position:absolute;transform:translateX(-50%)}
+.dist{display:flex;flex-direction:column;gap:7px}
+.drow{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;align-items:center;font-size:14px}
+.bars{display:flex;flex-direction:column;gap:3px}
+.bars i{display:block;height:9px;border-radius:2px;transition:width 1s cubic-bezier(.2,.8,.2,1)}
+.bars .r{background:var(--faint)}.bars .c{background:var(--blue)}
+.key{display:flex;gap:18px;font-size:13px;color:var(--mute);margin:0 0 14px}
+.key span::before{content:"";display:inline-block;width:12px;height:8px;border-radius:2px;margin-right:6px;background:var(--faint)}
+.key span.c::before{background:var(--blue)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-weight:500;color:var(--mute);text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:12px;border-bottom:1px solid var(--line);vertical-align:top}
+tr.sel td{background:var(--panel)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:28px}
+.facts .big{font:300 clamp(34px,4vw,48px)/1 "Inter Tight",Inter,sans-serif}
+.facts p{color:var(--mute);margin:8px 0 0;font-size:15px}
+footer{color:var(--mute);font-size:13px}
+footer a{color:var(--blue)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}
+.feat,.scale{grid-template-columns:96px minmax(0,1fr) 58px}.drow{grid-template-columns:110px minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.brand i{animation:none}.track .fill,.bars i{transition:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <div class="top">
+    <div class="brand"><span class="mark" role="img" aria-label="Valorian logo"></span>Valorian Intelligence<small><i></i>replaying recorded runs</small></div>
+    <div class="seg" role="group" aria-label="Scenario" id="scen"></div>
+  </div>
+  <h1 id="title">Loading the evidence</h1>
+  <p class="lede" id="lede"></p>
+
+  <div class="stage">
+    <div class="plot" id="plot">
+      <canvas id="cv" aria-label="Model performance per batch: forecast range made before labels, and the realised score"></canvas>
+      <div class="phase" aria-live="polite"><span id="ph-b" class="num"></span><b id="ph-t"></b></div>
+    </div>
+    <div class="read">
+      <div><div class="k">DriftScore</div><div class="v num" id="r-score"></div><div class="s" id="r-band"></div></div>
+      <div><div class="k">Forecast ROC-AUC, no labels</div><div class="v num" id="r-est"></div><div class="s num" id="r-range"></div></div>
+      <div><div class="k">Realised ROC-AUC</div><div class="v num" id="r-real"></div><div class="s" id="r-delta"></div></div>
+      <div class="verdict" id="r-verdict"></div>
+    </div>
+    <div class="ctl">
+      <button id="play" aria-label="Pause replay">Pause</button>
+      <div class="steps" id="steps" role="group" aria-label="Batch"></div>
+    </div>
+  </div>
+</div></header>
+
+<section class="band"><div class="wrap grid2">
+  <div>
+    <h2 id="in-h">What moved in the inputs</h2>
+    <p class="sub">Population Stability Index per feature against the training data. Ticks mark 0.10, where a shift is worth investigating, and 0.25, where it is significant. Bars use a square-root scale so small shifts stay visible. Choose a feature to see its mix.</p>
+    <div class="scale"><span></span><div id="ticks"></div><span></span></div>
+    <div id="feats"></div>
+  </div>
+  <div>
+    <h2 id="d-h"></h2>
+    <p class="sub" id="d-sub"></p>
+    <div class="key"><span>Training data</span><span class="c">This batch</span></div>
+    <div class="dist" id="dist"></div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Every batch, side by side</h2>
+  <p class="sub" id="tbl-sub"></p>
+  <div class="scroll"><table class="stack" id="tbl">
+    <thead><tr><th>Batch</th><th>Rows</th><th>DriftScore</th><th>Worst PSI</th><th>Forecast range</th><th>Realised</th><th>Joint-shift AUC</th><th>Reading</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>How strong is the evidence</h2>
+  <p class="sub">Numbers that decide whether to believe the screen above.</p>
+  <div class="facts" id="facts"></div>
+</div></section>
+
+<footer class="band"><div class="wrap" id="foot"></div></footer>
+
+<script>
+{
+const DATA = /*EVIDENCE*/null;
+const $ = s => document.querySelector(s);
+const esc = v => String(v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Canvas cannot read light-dark() tokens, so resolve each through a hidden probe.
+const probe = document.createElement('i'); probe.style.display = 'none'; document.body.appendChild(probe);
+const css = n => { probe.style.color = `var(${n})`; return getComputedStyle(probe).color; };
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const f3 = x => x.toFixed(3), f4 = x => x.toFixed(4);
+const pct = x => (x >= 0 ? '+' : '') + (x * 100).toFixed(1) + '%';
+const BAND = {healthy:'--ok', watch:'--warn', degraded:'--warn', critical:'--bad'};
+const SEV = {stable:'--ok', moderate:'--warn', significant:'--bad'};
+
+if (!DATA) { $('#title').textContent = 'No evidence embedded. Run python demo/build_evidence.py'; throw 0; }
+
+const scen = DATA.scenarios;
+let S = scen.find(s => s.key === 'qlfs') || scen[0];
+let bi = 0, feat = null, playing = !reduce, t0 = performance.now(), PHASE = 4200;
+
+const label = s => s.key === 'qlfs' ? 'Real data: Stats SA' : 'Planted faults';
+$('#scen').innerHTML = scen.map((s, i) => `<button data-i="${i}" aria-pressed="${s === S}">${esc(label(s))}</button>`).join('');
+
+const pc = x => (x * 100).toFixed(1) + '%';
+function headline(s) {
+  const cov = (s.coverage || {}).rows || [{}], cov0 = cov[0], covN = cov[cov.length - 1];
+  const out = s.batches.filter(b => b.realised_check.outside_range);
+  const n = s.batches.length;
+  if (s.key === 'qlfs') return [
+    out.length ? `${out.length} of ${n} quarters broke the forecast` : `Real performance landed inside the label-free forecast in ${n} of ${n} quarters`,
+    `An employment model trained on <b>${esc(s.reference_label)}</b> Stats SA labour force data, then watched for ${n} quarters with nothing injected. Valorian forecast each quarter's ROC-AUC from the predictions alone, before any outcome was known; the real score is drawn when it lands. The survey reached a different mix of people (Gauteng rose from ${pc(cov0.gauteng_sample_share)} to ${pc(covN.gauteng_sample_share)} of respondents while its share of the population held at ${pc(covN.gauteng_population_share)}), and the model held.`];
+  return [
+    out.length === 1 ? `Only ${out[0].batch} broke the forecast, the one month the inputs could not explain` : `${out.length} of ${n} months broke the forecast`,
+    `A credit model with faults planted on purpose, so the truth is known. June and July change the <b>inputs</b>; August changes the <b>relationship</b> between income and default while every input looks normal. A monitor that cannot tell those apart sends people the wrong way.`];
+}
+
+function setScenario(s) {
+  S = s; bi = 0; feat = null; t0 = performance.now();
+  document.querySelectorAll('#scen button').forEach(b => b.setAttribute('aria-pressed', scen[b.dataset.i] === S));
+  const [h, l] = headline(S);
+  $('#title').textContent = h; $('#lede').innerHTML = l;
+  $('#steps').innerHTML = S.batches.map((b, i) => `<button data-i="${i}">${esc(b.batch)}</button>`).join('');
+  $('#ticks').innerHTML = [0.1, 0.25].map(t => `<span style="left:${xp(t)}%" class="num">${t.toFixed(2)}</span>`).join('');
+  table(); facts(); select(0);
+}
+
+const xmax = () => Math.max(0.3, ...S.batches.flatMap(b => b.features.map(f => f.psi))) * 1.05;
+// Square-root scale: one batch at PSI 0.9 must not flatten every 0.01 to nothing.
+const xp = v => Math.min(100, Math.sqrt(v / xmax()) * 100);
+
+function select(i) {
+  bi = i;
+  const b = S.batches[i];
+  document.querySelectorAll('#steps button').forEach(x => x.setAttribute('aria-current', +x.dataset.i === i));
+  document.querySelectorAll('#tbl tbody tr').forEach((r, j) => r.classList.toggle('sel', j === i));
+  $('#r-score').textContent = b.driftscore.score.toFixed(0);
+  $('#r-score').style.color = `var(${BAND[b.driftscore.band]})`;
+  $('#r-band').textContent = `${b.driftscore.band}, ${b.driftscore_inputs_only.score.toFixed(0)} from inputs alone`;
+  $('#r-est').textContent = f3(b.estimate.estimate);
+  $('#r-range').textContent = `95% range ${f3(b.estimate.lower)} to ${f3(b.estimate.upper)}`;
+  feats(b);
+  readout(b, phaseOf(performance.now()));
+}
+
+function readout(b, ph) {
+  const landed = !playing || ph >= 2;
+  const c = b.realised_check;
+  $('#r-real').textContent = landed ? f3(c.realised) : 'pending';
+  $('#r-real').style.color = landed ? (c.outside_range ? 'var(--bad)' : 'var(--ink)') : 'var(--faint)';
+  $('#r-delta').textContent = landed ? `${pct(b.performance.relative_change)} vs baseline ${f3(S.baseline_auc)}` : 'labels not in yet';
+  const v = $('#r-verdict');
+  v.style.setProperty('--c', landed ? (c.outside_range ? 'var(--bad)' : 'var(--ok)') : 'var(--faint)');
+  v.textContent = landed ? cap(c.verdict) + '.' + (b.note ? ` ${cap(b.note)}.` : '')
+    : `Forecast formed from ${b.n.toLocaleString()} predictions. No outcome is known yet.`;
+  $('#ph-b').textContent = b.batch;
+  $('#ph-t').textContent = !playing ? '' : ['inputs arriving', 'forecast formed, labels pending', 'labels landed', 'labels landed'][ph];
+}
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+function feats(b) {
+  const list = [...b.features].sort((x, y) => y.psi - x.psi);
+  if (!feat || !list.some(f => f.feature === feat)) feat = list[0].feature;
+  const box = $('#feats');
+  if (box.children.length !== list.length || box.dataset.s !== S.key) {
+    box.dataset.s = S.key;
+    box.innerHTML = list.map(f => `<button class="feat" data-f="${esc(f.feature)}"><span>${esc(f.name)}</span><span class="track"><span class="fill" style="width:0"></span>${[0.1, 0.25].map(t => `<span class="t" style="left:${xp(t)}%"></span>`).join('')}</span><span class="num"></span></button>`).join('');
+  }
+  const order = Object.fromEntries(list.map((f, i) => [f.feature, i]));
+  [...box.children].sort((x, y) => order[x.dataset.f] - order[y.dataset.f]).forEach(n => box.appendChild(n));
+  for (const n of box.children) {
+    const f = list[order[n.dataset.f]];
+    const fill = n.querySelector('.fill');
+    requestAnimationFrame(() => { fill.style.width = xp(f.psi) + '%'; fill.style.background = `var(${SEV[f.severity]})`; });
+    n.querySelector('.num').textContent = f4(f.psi);
+    n.setAttribute('aria-pressed', n.dataset.f === feat);
+    n.setAttribute('aria-label', `${f.name}, PSI ${f4(f.psi)}, ${f.severity}`);
+  }
+  dist(b);
+}
+
+function dist(b) {
+  const f = b.features.find(x => x.feature === feat);
+  const d = f.distribution, m = Math.max(...d.reference, ...d.current);
+  $('#d-h').textContent = `${f.name} in ${b.batch}`;
+  const p = f.p_value < 1e-300 ? '< 1e-300' : f.p_value.toExponential(1);
+  $('#d-sub').textContent = `PSI ${f4(f.psi)}, ${f.severity}. The significance test gives p = ${p}${f.p_value < 0.01 && f.severity === 'stable' ? ': real at this sample size, too small to matter, which is why Valorian ranks by effect size' : ''}.`;
+  const box = $('#dist');
+  if (box.dataset.k !== S.key + feat || box.children.length !== d.bins.length) {
+    box.dataset.k = S.key + feat;
+    box.innerHTML = d.bins.map(n => `<div class="drow"><span>${esc(n)}</span><span class="bars"><i class="r" style="width:0"></i><i class="c" style="width:0"></i></span></div>`).join('');
+  }
+  [...box.children].forEach((row, i) => {
+    const [r, c] = row.querySelectorAll('i');
+    requestAnimationFrame(() => { r.style.width = d.reference[i] / m * 100 + '%'; c.style.width = d.current[i] / m * 100 + '%'; });
+    row.title = `training ${(d.reference[i] * 100).toFixed(1)}%, this batch ${(d.current[i] * 100).toFixed(1)}%`;
+  });
+}
+
+function table() {
+  $('#tbl-sub').textContent = `${S.title}. Baseline ROC-AUC ${f4(S.baseline_auc)} on ${S.n_holdout.toLocaleString()} held-out training rows the model never saw.`;
+  $('#tbl tbody').innerHTML = S.batches.map(b => {
+    const c = b.realised_check, w = Math.max(...b.features.map(f => f.psi));
+    return `<tr><td class="num">${esc(b.batch)}</td><td class="num">${b.n.toLocaleString()}</td>
+      <td class="num"><span class="dot" style="background:var(${BAND[b.driftscore.band]})"></span>${b.driftscore.score.toFixed(1)}</td>
+      <td class="num">${f4(w)}</td><td class="num">${f3(c.lower)} to ${f3(c.upper)}</td>
+      <td class="num" style="color:${c.outside_range ? 'var(--bad)' : 'inherit'}">${f4(c.realised)}</td>
+      <td class="num">${f3(b.multivariate.auc)}</td><td>${esc(cap(c.verdict))}</td></tr>`;
+  }).join('');
+}
+
+function facts() {
+  const out = S.batches.filter(b => b.realised_check.outside_range).length;
+  const sc = S.estimator_self_check;
+  const items = [
+    [`${S.batches.length - out} of ${S.batches.length}`, `batches where the real score landed inside the forecast made without labels.`],
+    [f3(sc.upper - sc.lower), `width of the forecast range on held-out training data (forecast ${f3(sc.estimate)}, measured ${f3(S.baseline_auc)}).`],
+    [f4(Math.max(...S.batches.flatMap(b => b.features.map(f => f.psi)))), `worst single-feature PSI in any batch.`],
+  ];
+  const P = DATA.permutation;
+  if (S.key === 'qlfs' && P) {
+    items.push([`p ${P.p}`, `joint-distribution shift in ${P.batch.replace('Q', ' Q')}: classifier AUC ${P.auc}, beaten by none of ${P.n_permutations} refits with whole households reassigned at random. Real, and small.`]);
+  }
+  if (S.key === 'synthetic') {
+    const T = S.true_auc || {};
+    if (T['2026-06']) items.push([f3(T['2026-06']), `true AUC under June's inputs, measured on 200,000 rows, against a baseline of ${f3(S.baseline_auc)}. June's ${f3(S.batches[3].performance.realised)} was an unlucky batch: the measured-performance check confirmed a drop that is not there, and the forecast did not flag it.`]);
+  }
+  $('#facts').innerHTML = items.map(([a, b]) => `<div><div class="big num">${esc(a)}</div><p>${esc(b)}</p></div>`).join('');
+  $('#foot').innerHTML = `Data: ${esc(S.source || 'synthetic, generated by demo/run_demo.py')}. Built ${esc(DATA.generated)} by <code>demo/build_evidence.py</code>. Open source at <a href="https://github.com/Don4chnge/valorian-intelligence">github.com/Don4chnge/valorian-intelligence</a>.`;
+}
+
+// ---- the living plot ------------------------------------------------------
+const cv = $('#cv'), ctx = cv.getContext('2d');
+let W = 0, H = 0, dpr = 1, swarm = [];
+function size() { dpr = devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); if (!playing) draw(performance.now()); }
+const ro = new ResizeObserver(size); ro.observe(cv);
+
+const phaseOf = now => playing ? Math.min(3, Math.floor(((now - t0) % PHASE) / PHASE * 4)) : 3;
+const gauss = () => { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+
+function scales() {
+  const bs = S.batches, vals = bs.flatMap(b => [b.estimate.lower, b.estimate.upper, b.realised_check.realised]).concat(S.baseline_auc);
+  let lo = Math.min(...vals), hi = Math.max(...vals), pad = (hi - lo) * 0.18;
+  lo -= pad; hi += pad;
+  const L = 56, R = 24, T = 48, B = 40, n = bs.length;
+  return { x: i => L + (i + 0.5) * (W - L - R) / n, y: v => T + (hi - v) / (hi - lo) * (H - T - B), lo, hi, L, R, T, B, col: (W - L - R) / n };
+}
+
+function draw(now) {
+  if (!W) return;
+  const s = scales(), bs = S.batches, ph = phaseOf(now), k = ((now - t0) % PHASE) / PHASE;
+  const ink = css('--ink'), mute = css('--mute'), line = css('--line'), blue = css('--blue'), bad = css('--bad'), ok = css('--ok');
+  ctx.clearRect(0, 0, W, H);
+  ctx.font = '12px "JetBrains Mono", monospace'; ctx.textBaseline = 'middle';
+
+  // grid
+  const step = (s.hi - s.lo) > 0.08 ? 0.02 : 0.01;
+  for (let v = Math.ceil(s.lo / step) * step; v <= s.hi; v += step) {
+    ctx.strokeStyle = line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(s.L, s.y(v)); ctx.lineTo(W - s.R, s.y(v)); ctx.stroke();
+    ctx.fillStyle = mute; ctx.textAlign = 'right'; ctx.fillText(v.toFixed(2), s.L - 8, s.y(v));
+  }
+  // baseline
+  ctx.setLineDash([4, 5]); ctx.strokeStyle = mute; ctx.beginPath(); ctx.moveTo(s.L, s.y(S.baseline_auc)); ctx.lineTo(W - s.R, s.y(S.baseline_auc)); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = mute; ctx.textAlign = 'left'; ctx.fillText('baseline ' + f3(S.baseline_auc), s.L + 6, s.y(S.baseline_auc) - 10);
+
+  const shown = playing ? bi : bs.length - 1;
+  // realised path through landed batches
+  ctx.strokeStyle = ink; ctx.globalAlpha = 0.35; ctx.lineWidth = 1.5; ctx.beginPath();
+  bs.forEach((b, i) => { if (i < shown || (i === shown && (ph >= 2 || !playing)) || !playing) { const X = s.x(i), Y = s.y(b.realised_check.realised); i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); } });
+  ctx.stroke(); ctx.globalAlpha = 1;
+
+  bs.forEach((b, i) => {
+    const X = s.x(i), e = b.estimate, sel = i === bi;
+    const visible = !playing || i < shown || (i === shown && ph >= 1);
+    // column label
+    ctx.fillStyle = sel ? ink : mute; ctx.textAlign = 'center';
+    const lab = ctx.measureText(b.batch).width > s.col - 8 ? b.batch.slice(2) : b.batch;
+    ctx.fillText(lab, X, H - s.B / 2);
+    if (sel) { ctx.fillStyle = blue; ctx.globalAlpha = 0.06; ctx.fillRect(X - s.col / 2, s.T - 20, s.col, H - s.T - s.B + 20); ctx.globalAlpha = 1; }
+    if (!visible) return;
+    // forecast range: bracket plus a swarm of plausible outcomes
+    const w = Math.min(34, s.col * 0.32);
+    ctx.strokeStyle = blue; ctx.lineWidth = 1.2; ctx.globalAlpha = 0.8;
+    [e.lower, e.upper].forEach(v => { ctx.beginPath(); ctx.moveTo(X - w, s.y(v)); ctx.lineTo(X + w, s.y(v)); ctx.stroke(); });
+    ctx.globalAlpha = 1;
+    // realised
+    const landed = !playing || i < shown || (i === shown && ph >= 2);
+    if (landed) {
+      const c = b.realised_check, out = c.outside_range;
+      let drop = 1;
+      if (playing && i === shown) drop = Math.min(1, (k - 0.5) / 0.12);
+      const ease = 1 - (1 - Math.max(0, drop)) ** 3;
+      const Y = s.y(s.hi) + (s.y(c.realised) - s.y(s.hi)) * ease;
+      ctx.fillStyle = out ? bad : ink; ctx.beginPath(); ctx.arc(X, Y, sel ? 6 : 4.5, 0, Math.PI * 2); ctx.fill();
+      if (playing && i === shown && ease >= 1) {
+        const r = 6 + (k - 0.62) * 120; ctx.strokeStyle = out ? bad : ok; ctx.globalAlpha = Math.max(0, 1 - (k - 0.62) * 3);
+        ctx.beginPath(); ctx.arc(X, Y, r, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
+      }
+    }
+  });
+
+  // swarm: particles drawn from each visible forecast; they never settle, because a forecast is a spread, not a point
+  const want = [];
+  bs.forEach((b, i) => { if (!playing || i < shown || (i === shown && ph >= 1)) want.push(i); });
+  while (swarm.length < want.length * 46) swarm.push({ i: want[swarm.length % want.length], v: 0, x: 0, life: 0 });
+  swarm.length = want.length * 46;
+  swarm.forEach((p, j) => {
+    p.i = want[j % want.length];
+    const e = S.batches[p.i].estimate, sd = (e.upper - e.lower) / 3.92;
+    if (p.life <= 0) { p.v = e.estimate + gauss() * sd; p.x = gauss() * 0.22; p.life = 40 + Math.random() * 80; }
+    p.life -= reduce ? 0 : 1;
+    const a = Math.min(1, p.life / 20) * 0.55;
+    ctx.fillStyle = blue; ctx.globalAlpha = a;
+    ctx.beginPath(); ctx.arc(s.x(p.i) + p.x * s.col * 0.5, s.y(p.v), 1.6, 0, Math.PI * 2); ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+
+  ctx.fillStyle = mute; ctx.textAlign = 'left'; ctx.font = '13px Inter, sans-serif';
+  ctx.fillText('ROC-AUC', 16, s.T - 22 + 0);
+}
+
+let lastPh = -1, lastCycle = -1;
+function loop(now) {
+  if (playing) {
+    const cycle = Math.floor((now - t0) / PHASE), ph = phaseOf(now);
+    if (cycle !== lastCycle) { lastCycle = cycle; select(cycle % S.batches.length); }
+    if (ph !== lastPh) { lastPh = ph; readout(S.batches[bi], ph); }
+  }
+  draw(now);
+  requestAnimationFrame(loop);
+}
+
+function setPlaying(p) {
+  playing = p;
+  $('#play').textContent = p ? 'Pause' : 'Replay';
+  $('#play').setAttribute('aria-label', p ? 'Pause replay' : 'Replay batches in order');
+  if (p) { t0 = performance.now() - bi * PHASE; lastCycle = -1; }
+  readout(S.batches[bi], phaseOf(performance.now()));
+}
+
+$('#play').addEventListener('click', () => setPlaying(!playing));
+$('#steps').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; setPlaying(false); select(+b.dataset.i); });
+$('#scen').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setScenario(scen[b.dataset.i]); });
+$('#feats').addEventListener('click', e => { const b = e.target.closest('.feat'); if (!b) return; feat = b.dataset.f; feats(S.batches[bi]); });
+$('#tbl').addEventListener('click', e => { const r = e.target.closest('tbody tr'); if (!r) return; setPlaying(false); select([...r.parentNode.children].indexOf(r)); });
+
+setScenario(S);
+if (reduce) setPlaying(false);
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
