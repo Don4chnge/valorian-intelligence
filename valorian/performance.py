@@ -54,6 +54,54 @@ N_BOOTSTRAP = 200
 PerformanceStatus = Literal["within_tolerance", "degraded", "insufficient_evidence"]
 
 
+@dataclass(frozen=True)
+class Baseline:
+    """
+    A baseline score together with its own sampling interval.
+
+    A baseline is measured on a finite holdout, so it is an estimate with
+    noise of its own, often as much as the live batch it is compared with.
+    Passing a `Baseline` instead of a bare float lets `confirmed` account for
+    both sides. Build one with `measure_baseline`. It behaves as a float
+    wherever a number is expected.
+    """
+
+    score: float
+    ci_low: float | None
+    ci_high: float | None
+    n: int
+    metric: str = "roc_auc"
+    confidence: float = 0.95
+
+    def __float__(self) -> float:
+        return float(self.score)
+
+
+def _split(baseline) -> tuple[float, float | None, float | None, float]:
+    """(score, ci_low, ci_high, confidence) from a float or a Baseline."""
+    if isinstance(baseline, Baseline):
+        return float(baseline.score), baseline.ci_low, baseline.ci_high, baseline.confidence
+    return float(baseline), None, None, 0.95
+
+
+def _standard_error(low: float, high: float, confidence: float) -> float:
+    """Normal-approximation standard error implied by an interval."""
+    return (high - low) / (2.0 * norm.ppf(1.0 - (1.0 - confidence) / 2.0))
+
+
+def _clear_of_noise(
+    metric: str,
+    current: float,
+    se_current: float,
+    baseline: float,
+    se_baseline: float,
+    z: float,
+) -> bool:
+    """Whether the gap between two noisy scores exceeds z combined errors."""
+    gap = current - baseline if metric in _LOWER_IS_BETTER else baseline - current
+    return bool(gap > z * math.hypot(se_current, se_baseline))
+
+
 @dataclass
 class PerformanceDrift:
     metric: str
@@ -73,6 +121,10 @@ class PerformanceDrift:
     ci_low: float | None = None
     ci_high: float | None = None
     confidence: float = 0.95
+    # The baseline's own interval, when it was given as a `Baseline`.
+    baseline_ci_low: float | None = None
+    baseline_ci_high: float | None = None
+    baseline_confidence: float = 0.95
 
     @property
     def confirmed(self) -> bool | None:
@@ -86,12 +138,28 @@ class PerformanceDrift:
         interval still includes it, and None when there is no drop to confirm
         or no interval to judge it by.
 
-        The baseline is treated as a fixed number. It is itself an estimate,
-        and if it was measured on the training data it is optimistic; neither
-        is accounted for here.
+        A bare-float baseline is treated as exact. That understates the noise
+        whenever the baseline came from a holdout of similar size to the batch,
+        and can confirm a drop that is not there. Given a `Baseline` with its
+        own interval, the test is instead on the gap: the drop is confirmed
+        only if it exceeds the combined sampling error of both scores (normal
+        approximation). Neither form corrects a baseline measured on the
+        training data, which is optimistic.
         """
         if not self.degraded or self.ci_low is None or self.ci_high is None:
             return None
+        if self.baseline_ci_low is not None and self.baseline_ci_high is not None:
+            z = norm.ppf(1.0 - (1.0 - self.confidence) / 2.0)
+            return _clear_of_noise(
+                self.metric,
+                self.current,
+                _standard_error(self.ci_low, self.ci_high, self.confidence),
+                self.baseline,
+                _standard_error(
+                    self.baseline_ci_low, self.baseline_ci_high, self.baseline_confidence
+                ),
+                z,
+            )
         if self.metric in _LOWER_IS_BETTER:
             return self.ci_low > self.baseline
         return self.ci_high < self.baseline
@@ -163,8 +231,39 @@ def score(y_true, y_pred_proba, metric: str = "roc_auc") -> float:
     return float(_METRICS[metric](np.asarray(y_true), np.asarray(y_pred_proba)))
 
 
+def measure_baseline(
+    y_true,
+    y_pred_proba,
+    metric: str = "roc_auc",
+    n_bootstrap: int = N_BOOTSTRAP,
+    confidence: float = 0.95,
+    random_state: int = 0,
+) -> Baseline:
+    """
+    Score the model on held-out reference rows and keep the score's interval.
+
+    Use rows the model did not train on: an in-sample baseline is optimistic
+    and makes every later batch look like decay. The interval is the same
+    percentile bootstrap used for live batches.
+    """
+    y = np.asarray(y_true)
+    p = np.asarray(y_pred_proba)
+    if y.shape[0] != p.shape[0]:
+        raise ValueError(
+            f"y_true has {y.shape[0]} rows but y_pred_proba has {p.shape[0]}"
+        )
+    value = score(y, p, metric=metric)
+    low = high = None
+    if n_bootstrap > 0:
+        low, high = _bootstrap_interval(y, p, metric, n_bootstrap, confidence, random_state)
+    return Baseline(
+        score=value, ci_low=low, ci_high=high, n=int(y.shape[0]),
+        metric=metric, confidence=float(confidence),
+    )
+
+
 def compare_performance(
-    baseline: float,
+    baseline: float | Baseline,
     y_true,
     y_pred_proba,
     metric: str = "roc_auc",
@@ -192,7 +291,10 @@ def compare_performance(
     metric (`ci_low`, `ci_high`). The interval does not change `degraded`,
     which stays a comparison of the point estimate to the threshold; it feeds
     `confirmed`, which says whether a flagged drop is clear of sampling noise.
+    Pass the baseline as a `Baseline` (see `measure_baseline`) and that
+    judgement also counts the baseline's own noise.
     """
+    baseline, base_low, base_high, base_conf = _split(baseline)
     y = np.asarray(y_true)
     p = np.asarray(y_pred_proba)
     if y.shape[0] != p.shape[0]:
@@ -254,6 +356,9 @@ def compare_performance(
         ci_low=ci_low,
         ci_high=ci_high,
         confidence=float(confidence),
+        baseline_ci_low=base_low,
+        baseline_ci_high=base_high,
+        baseline_confidence=float(base_conf),
     )
 
 
@@ -304,8 +409,8 @@ def cohort_performance(
     the wrong thing: a model is routinely better on some groups than others,
     so a cohort that has always scored 0.68 against an overall 0.76 would be
     reported as degraded forever. `baselines` maps a cohort to *its own*
-    baseline score. A cohort without one gets its metric and interval and the
-    status `no_baseline`; nothing is inferred.
+    baseline score, a float or a `Baseline`. A cohort without one gets its
+    metric and interval and the status `no_baseline`; nothing is inferred.
 
         within_tolerance | degraded     compared with the cohort's baseline
         insufficient_evidence           too few rows, or too few of one class
@@ -358,7 +463,13 @@ def cohort_performance(
                 "current": result.current if result.evaluable else float("nan"),
                 "ci_low": result.ci_low,
                 "ci_high": result.ci_high,
-                "baseline": baseline if baseline is not None else float("nan"),
+                "baseline": float(baseline) if baseline is not None else float("nan"),
+                "_baseline_se": (
+                    _standard_error(result.baseline_ci_low, result.baseline_ci_high,
+                                    result.baseline_confidence)
+                    if result.baseline_ci_low is not None and result.baseline_ci_high is not None
+                    else 0.0
+                ),
                 "relative_change": result.relative_change if baseline is not None and result.evaluable else float("nan"),
                 "status": status,
                 "confirmed": result.confirmed if baseline is not None else None,
@@ -368,6 +479,7 @@ def cohort_performance(
     table = pd.DataFrame(rows)
     if table.empty:
         return table
+    baseline_se = table.pop("_baseline_se")
 
     judged = table["status"].isin(["within_tolerance", "degraded"]) & table["ci_low"].notna()
     table["ci_low_adjusted"] = np.nan
@@ -382,10 +494,15 @@ def cohort_performance(
         table.loc[judged, "ci_high_adjusted"] = table.loc[judged, "current"] + half
 
         degraded = judged & (table["status"] == "degraded")
-        if metric in _LOWER_IS_BETTER:
-            clear = table["ci_low_adjusted"] > table["baseline"]
-        else:
-            clear = table["ci_high_adjusted"] < table["baseline"]
+        z = norm.ppf(1 - 0.05 / (2 * family))
+        clear = pd.Series(False, index=table.index)
+        for i in table.index[judged]:
+            # With an exact baseline this is the adjusted interval excluding
+            # it; a `Baseline` adds its own error to the gap test.
+            clear[i] = _clear_of_noise(
+                metric, table.at[i, "current"], spread[i],
+                table.at[i, "baseline"], baseline_se[i], z,
+            )
         table["confirmed"] = table["confirmed"].astype(object)
         table.loc[degraded, "confirmed"] = clear[degraded].astype(bool)
     return table
