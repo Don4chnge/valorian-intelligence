@@ -24,7 +24,15 @@ from .monitor import ModelMonitor, MonitoringReport, OutcomeReport
 from .multivariate import MultivariateDrift, multivariate_drift, separability_for
 from .profile import BatchCheck, ReferenceProfile
 from .quality import DataQualityReport, check_quality
-from .performance import PerformanceDrift, cohort_performance, compare_performance, rolling_performance, score
+from .performance import (
+    Baseline,
+    PerformanceDrift,
+    cohort_performance,
+    compare_performance,
+    measure_baseline,
+    rolling_performance,
+    score,
+)
 from .store import MonitoringStore
 
 __version__ = "0.7.0"
@@ -51,6 +59,8 @@ __all__ = [
     "check_quality",
     "FeatureDrift",
     "PerformanceDrift",
+    "Baseline",
+    "measure_baseline",
     "detect_drift",
     "numeric_drift",
     "categorical_drift",

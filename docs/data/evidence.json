@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-16",
+ "generated": "2026-12-25",
  "scenarios": [
   {
    "key": "synthetic",
@@ -9,6 +9,10 @@
    "n_holdout": 1800,
    "reference_target_rate": 0.8093,
    "baseline_auc": 0.6526,
+   "baseline_ci": [
+    0.6225,
+    0.6796
+   ],
    "estimator_self_check": {
     "metric": "roc_auc",
     "estimate": 0.651,
@@ -887,7 +891,7 @@
      "status": "critical",
      "alerts": [
       "monthly_income: significant input drift (PSI 0.270, 0.4% of values outside the reference range)",
-      "roc_auc degraded -5.2% vs baseline \u2014 retraining likely needed"
+      "roc_auc degraded -5.2% vs baseline, but its 95% interval [0.5931, 0.6480] still includes the baseline \u2014 may be sampling noise; confirm on the next batch"
      ],
      "driftscore": {
       "score": 69.1,
@@ -904,7 +908,7 @@
       "ci_high": 0.648,
       "relative_change": -0.0518,
       "degraded": true,
-      "confirmed": true
+      "confirmed": false
      },
      "estimate": {
       "metric": "roc_auc",
@@ -1764,6 +1768,10 @@
    "n_holdout": 7263,
    "reference_target_rate": 0.3272,
    "baseline_auc": 0.7535,
+   "baseline_ci": [
+    0.7419,
+    0.7643
+   ],
    "estimator_self_check": {
     "metric": "roc_auc",
     "estimate": 0.7457,

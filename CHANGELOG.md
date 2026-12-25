@@ -13,14 +13,22 @@
   forecast, measures the synthetic model's true AUC on 200 000 rows per month,
   and renders `docs/index.html` (web dashboard) and `docs/report.html` from
   one `docs/data/evidence.json`.
-- 7 new tests (212 -> 219).
+- **`measure_baseline` and `Baseline`**: score the model on held-out rows and
+  keep the score's bootstrap interval. `ModelMonitor(baseline_score=...)`,
+  `compare_performance` and `cohort_performance` accept one in place of a
+  float; a float still means "treat as exact".
+- 15 new tests (212 -> 227).
 
-### Found
+### Fixed
 
-- **Synthetic June's confirmed drop is not real.** Its interval sits below a
-  baseline measured on 1 800 rows, but the model's true AUC under June's
-  inputs is above that baseline. A measured case of the documented "baseline
-  treated as exact" limitation; the forecast called June consistent.
+- **A drop could be confirmed by noise in the baseline.** `confirmed` compared
+  the current batch's interval with the baseline as if the baseline were
+  exact. With a `Baseline` it now tests the gap against the combined error of
+  both scores (Bonferroni-widened for cohorts). Synthetic June, confirmed
+  degraded at 0.619 against a 1 800-row baseline of 0.653 while its true AUC
+  on 200 000 rows was 0.665, is now reported as possible noise; August's real
+  concept drift is still confirmed. In a simulation of unchanged models the
+  false-confirmation rate falls from about 8% to the nominal 2.5%.
 
 ## 0.7.0
 
