@@ -43,6 +43,7 @@ sys.path.insert(0, str(ROOT / "demo"))
 from valorian import (  # noqa: E402
     ModelMonitor,
     PerformanceEstimator,
+    measure_baseline,
     multivariate_drift,
     score,
 )
@@ -142,7 +143,9 @@ def run_scenario(
         return model.predict_proba(scaler.transform(encode(frame, X_train.columns)))[:, 1]
 
     p_hold = predict(holdout)
-    baseline = score(holdout[target], p_hold)
+    # Keep the baseline's own interval: it comes from a holdout, so it is as
+    # noisy as a batch, and "confirmed" must count both sides.
+    baseline = measure_baseline(holdout[target], p_hold)
     estimator = PerformanceEstimator(metric="roc_auc").fit(holdout[target], p_hold)
     self_check = estimator.estimate(p_hold)
 
@@ -230,7 +233,8 @@ def run_scenario(
         "n_reference": int(len(reference)),
         "n_holdout": int(len(holdout)),
         "reference_target_rate": round(float(reference[target].mean()), 4),
-        "baseline_auc": round(baseline, 4),
+        "baseline_auc": round(baseline.score, 4),
+        "baseline_ci": [round(baseline.ci_low, 4), round(baseline.ci_high, 4)],
         "estimator_self_check": self_check.to_dict(),
         "batches": rows,
     }

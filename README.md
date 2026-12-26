@@ -211,13 +211,17 @@ python demo/run_qlfs.py
 ## Usage
 
 ```python
-from valorian import ModelMonitor
+from valorian import ModelMonitor, measure_baseline
+
+# Score the model on held-out rows and keep the score's own interval, so a
+# drop is only "confirmed" if it beats the noise in both numbers.
+baseline = measure_baseline(holdout_y, model.predict_proba(holdout_X)[:, 1])
 
 monitor = ModelMonitor(
     model_name="credit-default-v1",
     reference=training_df[FEATURES],   # frozen at training time
     categorical=["province"],
-    baseline_score=0.6697,
+    baseline_score=baseline,           # or a plain float, treated as exact
     metric="roc_auc",
     multivariate=True,                 # optional — also test the joint distribution
 )
@@ -339,7 +343,7 @@ The forecast assumes the relationship between inputs and outcome is unchanged, s
 
 - **QLFS, five real quarters:** the realised ROC-AUC landed inside the label-free range every time, through the sample shift described below.
 - **Synthetic:** the input-shift months were consistent and only the concept-drift month fell outside, at 0.593 against a range of 0.613 to 0.690.
-- **Synthetic June:** the measured-performance check confirms a drop (ROC-AUC 0.619, interval 0.593 to 0.648, baseline 0.653). Scored on 200 000 fresh rows under June's conditions, the same model's true AUC is 0.665, above the baseline: June was an unlucky batch, and the baseline, measured on 1 800 rows, is itself uncertain. The forecast called June consistent. This is the "baseline treated as exact" limitation below, measured.
+- **Synthetic June:** ROC-AUC 0.619 (interval 0.593 to 0.648) against a baseline of 0.653 measured on 1 800 held-out rows (interval 0.623 to 0.680). Scored on 200 000 fresh rows under June's conditions, the same model's true AUC is 0.665: June was an unlucky batch. With the baseline treated as exact, the measured-performance check confirmed a drop that is not there. Given the baseline as a `Baseline` from `measure_baseline`, it counts the noise in both numbers and calls the drop possible noise, while August's real drop stays confirmed. The forecast called June consistent throughout.
 
 The first version calibrated with isotonic regression and was dropped: its staircase followed noise in the reference sample and biased forecasts upward by about 0.008 AUC on clean 50 000-row batches, enough to fall outside its own range on a healthy model.
 
@@ -395,7 +399,7 @@ demo/build_evidence.py  both series plus the forecast; renders docs/index.html
                    and docs/report.html from docs/data/evidence.json
 benchmarks/        false-positive and detection rates across seeds and sample
                    sizes, with Evidently run on the same samples
-tests/             219 tests, including "does not fire on clean data" and
+tests/             227 tests, including "does not fire on clean data" and
                    "never reports unmeasured performance as healthy"
 app.py             Streamlit dashboard, organised around the three questions
 ```
@@ -417,7 +421,7 @@ Stated plainly, because a monitoring tool that oversells itself is a liability:
 - **The per-feature tests look at one feature at a time.** A shift in the *correlation* between two features — each individually stable — is invisible to them. `ModelMonitor(multivariate=True)` adds the joint-distribution test, but it is off by default because it fits a forest per batch, and it does not feed the DriftScore.
 - **Only clear multivariate separability changes the status.** An AUC of 0.65 or more with every feature individually stable lifts input shift to `watch`. Mild separability (0.55–0.65) is reported and stored but does not, because at production sample sizes a classifier finds that much between almost any two real batches. Those cutoffs are conventions.
 - **Multivariate attribution splits credit unreliably between correlated features.** Shuffling one of two correlated features leaves the classifier the other to fall back on, so both can look less important than they are. Province and geography type are related in the QLFS, so their individual shares are rougher than the ranking.
-- **The performance interval treats the baseline as exact.** `confirmed` says a drop is clear of sampling noise in the *current* batch. The baseline is itself an estimate, and one measured on training data is optimistic. The interval also assumes independent rows. Synthetic June shows the cost: a drop confirmed against a 1 800-row baseline that the model's true performance does not have.
+- **A plain-float baseline is treated as exact.** `confirmed` then counts only the noise in the *current* batch, which can confirm a drop that is not there when the baseline came from a holdout of similar size: synthetic June did exactly that. Pass a `Baseline` from `measure_baseline` and the gap is tested against the noise of both scores (a normal approximation to the two bootstrap intervals). Neither form corrects a baseline measured on training data, which is optimistic, and both intervals assume independent rows.
 - **The interval informs; it does not overrule.** A drop past the threshold is still reported as `degraded` when its interval includes the baseline. The alert says it may be noise, and `confirmed` is `False`.
 - **Data-quality checks compare against the reference frame, not a declared contract.** Renamed columns show up as one missing plus one extra; value ranges and invalid categories are not validated.
 - **The thresholds are conventions, not laws.** 0.10 and 0.25 come from credit risk practice. Any serious deployment should calibrate them against its own history of what did and did not turn out to matter.
